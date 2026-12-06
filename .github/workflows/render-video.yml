@@ -1,1 +1,60 @@
 
+name: Beyond Ordinary Video Engine
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: "Pixabay video URL"
+        required: true
+        type: string
+      audio_url:
+        description: "Voiceover audio URL"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Download video and voiceover
+        env:
+          VIDEO_URL: ${{ inputs.video_url }}
+          AUDIO_URL: ${{ inputs.audio_url }}
+        run: |
+          curl --fail --location "$VIDEO_URL" -o video.mp4
+          curl --fail --location "$AUDIO_URL" -o voice.mp3
+
+      - name: Create YouTube Short
+        run: |
+          ffmpeg -y \
+            -i video.mp4 \
+            -i voice.mp3 \
+            -map 0:v:0 \
+            -map 1:a:0 \
+            -vf "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920" \
+            -c:v libx264 \
+            -preset veryfast \
+            -pix_fmt yuv420p \
+            -c:a aac \
+            -shortest \
+            -movflags +faststart \
+            beyond-ordinary-short.mp4
+
+      - name: Save finished video
+        uses: actions/upload-artifact@v4
+        with:
+          name: beyond-ordinary-short
+          path: beyond-ordinary-short.mp4
+          retention-days: 3
+
